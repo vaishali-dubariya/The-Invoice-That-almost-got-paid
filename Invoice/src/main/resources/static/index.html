@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice Checker</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        #status { padding: 10px; color: white; font-size: 20px; }
+        .SAFE, .APPROVED { background: green; }
+        .REVIEW { background: orange; }
+        .DO_NOT_PAY, .REJECTED { background: red; }
+    </style>
+</head>
+<body>
+
+<h1>Invoice Checker</h1>
+
+<input type="file" id="file">
+<button onclick="upload()">Check invoice</button>
+<p id="message"></p>
+
+<div id="result" hidden>
+    <div id="status"></div>
+
+    <h3>Problems</h3>
+    <ul id="problems"></ul>
+
+    <h3>Details (null means missing)</h3>
+    <ul id="details"></ul>
+
+    <h3>Line items</h3>
+    <ul id="items"></ul>
+
+    <div id="buttons">
+        <button id="approveBtn" onclick="decide('approve')">Approve</button>
+        <button onclick="decide('reject')">Reject</button>
+    </div>
+
+    <h3>Original invoice</h3>
+    <iframe id="preview" width="100%" height="500"></iframe>
+</div>
+
+<script>
+    let currentId = null;
+
+    // adds one line to a list on the page
+    function addLine(listId, text) {
+      const li = document.createElement("li");
+      li.textContent = text;
+      document.getElementById(listId).appendChild(li);
+    }
+
+    async function upload() {
+      const file = document.getElementById("file").files[0];
+      if (!file) {
+        alert("Choose a file first");
+        return;
+      }
+
+      document.getElementById("message").textContent = "Reading invoice...";
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/invoices/upload", { method: "POST", body: formData });
+      if (!response.ok) {
+        document.getElementById("message").textContent = await response.text();
+        return;
+      }
+
+      const inv = await response.json();
+      show(inv, file);
+    }
+
+    function show(inv, file) {
+      currentId = inv.id;
+      document.getElementById("message").textContent = "";
+      document.getElementById("result").hidden = false;
+      document.getElementById("preview").src = URL.createObjectURL(file);
+
+      const status = document.getElementById("status");
+      status.className = inv.status;
+      status.textContent = inv.status;
+
+      document.getElementById("problems").innerHTML = "";
+      document.getElementById("details").innerHTML = "";
+      document.getElementById("items").innerHTML = "";
+
+      if (inv.problems.length === 0) {
+        addLine("problems", "No problems found");
+      }
+      for (const p of inv.problems) {
+        addLine("problems", p);
+      }
+
+      addLine("details", "Vendor: " + inv.vendorName);
+      addLine("details", "Invoice number: " + inv.invoiceNumber);
+      addLine("details", "Invoice date: " + inv.invoiceDate);
+      addLine("details", "Due date: " + inv.dueDate);
+      addLine("details", "Currency: " + inv.currency);
+      addLine("details", "Subtotal: " + inv.subtotal);
+      addLine("details", "Tax: " + inv.tax);
+      addLine("details", "Total: " + inv.total);
+
+      if (inv.lineItems) {
+        for (const item of inv.lineItems) {
+          addLine("items", item.description + " | qty " + item.quantity
+            + " | price " + item.unitPrice + " | amount " + item.amount);
+        }
+      }
+
+      document.getElementById("buttons").hidden = false;
+      // a duplicate can never be approved
+      document.getElementById("approveBtn").hidden = (inv.status === "DO_NOT_PAY");
+    }
+
+    async function decide(action) {
+      const response = await fetch("/api/invoices/" + currentId + "/" + action, { method: "POST" });
+      if (!response.ok) {
+        alert(await response.text());
+        return;
+      }
+
+      const inv = await response.json();
+      const status = document.getElementById("status");
+      status.className = inv.status;
+      status.textContent = inv.status;
+      document.getElementById("buttons").hidden = true;
+    }
+</script>
+
+</body>
+</html>
