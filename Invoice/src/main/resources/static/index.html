@@ -5,6 +5,7 @@
     <title>Invoice Checker</title>
     <style>
         body { font-family: Arial; margin: 20px; }
+        .top { text-align: center; margin-top: 25vh; }
         #status { padding: 10px; color: white; font-size: 20px; }
         .SAFE, .APPROVED { background: green; }
         .REVIEW { background: orange; }
@@ -13,11 +14,14 @@
 </head>
 <body>
 
-<h1>Invoice Checker</h1>
+<div class="top">
+    <h1>Invoice Checker</h1>
 
-<input type="file" id="file">
-<button onclick="upload()">Check invoice</button>
-<p id="message"></p>
+    <input type="file" id="file">
+    <br><br>
+    <button onclick="upload()">Check invoice</button>
+    <p id="message"></p>
+</div>
 
 <div id="result" hidden>
     <div id="status"></div>
